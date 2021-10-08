@@ -7,7 +7,7 @@ contract PriceOracle is IPriceOracle {
     /***********
     @dev returns the asset price in ETH
      */
-    function getCollateralPrice(address nftCollateral)
+    function getAssetPrice(address asset)
         external
         view
         override
@@ -19,8 +19,5 @@ contract PriceOracle is IPriceOracle {
     /***********
     @dev sets the asset price, in wei
      */
-    function setCollateralPrice(address nftCollateral, uint256 price)
-        external
-        override
-    {}
+    function setAssetPrice(address asset, uint256 price) external override {}
 }
