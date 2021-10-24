@@ -63,10 +63,10 @@ export interface TestEnv {
   dai: MintableERC20;
   bDai: BToken;
   usdc: MintableERC20;
-  //wpunk: WPunkMocked;
+  //wpunks: WPUNKSMocked;
   bPUNK: BNFT;
-  ape: MintableERC721;
-  bAPE: BNFT;
+  bayc: MintableERC721;
+  bBYAC: BNFT;
   addressesProvider: LendPoolAddressesProvider;
   wethGateway: WETHGateway;
 }
@@ -88,13 +88,13 @@ const testEnv: TestEnv = {
   bWETH: {} as BToken,
   dai: {} as MintableERC20,
   bDai: {} as BToken,
-  //wpunk: WPunkMocked,
+  //wpunks: WPUNKSMocked,
   bPUNK: {} as BNFT,
-  ape: {} as MintableERC721,
-  bAPE: {} as BNFT,
+  bayc: {} as MintableERC721,
+  bBYAC: {} as BNFT,
   addressesProvider: {} as LendPoolAddressesProvider,
   wethGateway: {} as WETHGateway,
-  //wpunkGateway: {} as WPUNKGateway,
+  //wpunksGateway: {} as WPUNKSGateway,
 } as TestEnv;
 
 export async function initializeMakeSuite() {
@@ -161,37 +161,37 @@ export async function initializeMakeSuite() {
   const allBNftTokens = await testEnv.helpersContract.getAllBNfts();
   //console.log("allBNftTokens", allBNftTokens);
   const bPunkAddress = allBNftTokens.find(
-    (bNFT) => bNFT.symbol === "bWPUNK"
+    (bNFT) => bNFT.symbol === "bWPUNKS"
   )?.nftAddress;
 
-  const bApeAddress = allBNftTokens.find(
-    (bNFT) => bNFT.symbol === "bAPE"
+  const bByacAddress = allBNftTokens.find(
+    (bNFT) => bNFT.symbol === "bBAYC"
   )?.nftAddress;
 
   const nftsTokens = await testEnv.helpersContract.getAllNftsTokens();
   //console.log("nftsTokens", nftsTokens);
-  const wpunkAddress = nftsTokens.find(
-    (token) => token.symbol === "WPUNK"
+  const wpunksAddress = nftsTokens.find(
+    (token) => token.symbol === "WPUNKS"
   )?.nftAddress;
-  const apeAddress = nftsTokens.find(
-    (token) => token.symbol === "APE"
+  const baycAddress = nftsTokens.find(
+    (token) => token.symbol === "BAYC"
   )?.nftAddress;
 
-  if (!bApeAddress || !bPunkAddress) {
-    console.error("Invalid BNFTs", bApeAddress, bPunkAddress);
+  if (!bByacAddress || !bPunkAddress) {
+    console.error("Invalid BNFTs", bByacAddress, bPunkAddress);
     process.exit(1);
   }
-  if (!apeAddress || !wpunkAddress) {
-    console.error("Invalid NFT Tokens", apeAddress, wpunkAddress);
+  if (!baycAddress || !wpunksAddress) {
+    console.error("Invalid NFT Tokens", baycAddress, wpunksAddress);
     process.exit(1);
   }
 
-  testEnv.bAPE = await getBNFT(bApeAddress);
+  testEnv.bBYAC = await getBNFT(bByacAddress);
   testEnv.bPUNK = await getBNFT(bPunkAddress);
 
-  testEnv.ape = await getMintableERC721(apeAddress);
-  //testEnv.wpunk = await getWPUNKMocked(wpunkAddress);
-  //testEnv.wpunkGateway = await getWPUNKGateway();
+  testEnv.bayc = await getMintableERC721(baycAddress);
+  //testEnv.wpunks = await getWPUNKSMocked(wpunksAddress);
+  //testEnv.wpunksGateway = await getWPUNKSGateway();
 }
 
 const setSnapshot = async () => {
