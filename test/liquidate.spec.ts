@@ -89,12 +89,10 @@ makeSuite("LendPool: Liquidation", (testEnv) => {
     );
   });
 
-  it("WETH - Liquidates the borrow", async () => {
-    const { weth, bayc, users, pool, nftOracle, reserveOracle, dataProvider } = testEnv;
+  it("WETH - Auctions the borrow", async () => {
+    const { weth, bayc, bBAYC, users, pool, dataProvider } = testEnv;
     const liquidator = users[3];
     const borrower = users[1];
-
-    const nftCfgData = await dataProvider.getNftConfigurationData(bayc.address);
 
     //mints WETH to the liquidator
     await weth.connect(liquidator.signer).mint(await convertToCurrencyDecimals(weth.address, "1000"));
@@ -115,18 +113,13 @@ makeSuite("LendPool: Liquidation", (testEnv) => {
 
     await pool.connect(liquidator.signer).auction(bayc.address, "101", liquidatePrice, liquidator.address);
 
-    // end auction duration
-    await increaseTime(nftCfgData.auctionDuration.mul(ONE_DAY).add(100).toNumber());
-
-    await pool.connect(liquidator.signer).liquidate(bayc.address, "101");
-
     const loanDataAfter = await dataProvider.getLoanDataByLoanId(loanDataBefore.loanId);
 
     const userReserveDataAfter = await getUserData(pool, dataProvider, weth.address, borrower.address);
 
     const ethReserveDataAfter = await dataProvider.getReserveData(weth.address);
 
-    expect(loanDataAfter.state).to.be.equal(ProtocolLoanState.Defaulted, "Invalid loan state after liquidation");
+    expect(loanDataAfter.state).to.be.equal(ProtocolLoanState.Auction, "Invalid loan state after acution");
 
     const userVariableDebtAmountBeforeTx = new BigNumber(userReserveDataBefore.scaledVariableDebt).rayMul(
       new BigNumber(ethReserveDataAfter.variableBorrowIndex.toString())
@@ -158,10 +151,35 @@ makeSuite("LendPool: Liquidation", (testEnv) => {
       new BigNumber(ethReserveDataBefore.availableLiquidity.toString()).plus(expectedLiquidateAmount).toFixed(0),
       "Invalid principal available liquidity"
     );
+
+    const tokenOwner = await bayc.ownerOf("101");
+    expect(tokenOwner).to.be.equal(bBAYC.address, "Invalid token owner after auction");
+  });
+
+  it("WETH - Liquidates the borrow", async () => {
+    const { weth, bayc, users, pool, dataProvider } = testEnv;
+    const liquidator = users[3];
+    const borrower = users[1];
+
+    const nftCfgData = await dataProvider.getNftConfigurationData(bayc.address);
+
+    const loanDataBefore = await dataProvider.getLoanDataByCollateral(bayc.address, "101");
+
+    // end auction duration
+    await increaseTime(nftCfgData.auctionDuration.mul(ONE_DAY).add(100).toNumber());
+
+    await pool.connect(liquidator.signer).liquidate(bayc.address, "101");
+
+    const loanDataAfter = await dataProvider.getLoanDataByLoanId(loanDataBefore.loanId);
+
+    expect(loanDataAfter.state).to.be.equal(ProtocolLoanState.Defaulted, "Invalid loan state after liquidation");
+
+    const tokenOwner = await bayc.ownerOf("101");
+    expect(tokenOwner).to.be.equal(liquidator.address, "Invalid token owner after liquidation");
   });
 
   it("USDC - Borrows USDC", async () => {
-    const { users, pool, nftOracle, reserveOracle, usdc, bayc, configurator, dataProvider } = testEnv;
+    const { users, pool, reserveOracle, usdc, bayc, configurator, dataProvider } = testEnv;
     const depositor = users[0];
     const borrower = users[1];
 
@@ -230,12 +248,10 @@ makeSuite("LendPool: Liquidation", (testEnv) => {
     );
   });
 
-  it("USDC - Liquidates the borrow", async () => {
-    const { usdc, bayc, users, pool, nftOracle, reserveOracle, dataProvider } = testEnv;
+  it("USDC - Auctions the borrow at first time", async () => {
+    const { usdc, bayc, bBAYC, users, pool, dataProvider } = testEnv;
     const liquidator = users[3];
     const borrower = users[1];
-
-    const nftCfgData = await dataProvider.getNftConfigurationData(bayc.address);
 
     //mints USDC to the liquidator
     await usdc.connect(liquidator.signer).mint(await convertToCurrencyDecimals(usdc.address, "1000000"));
@@ -256,10 +272,7 @@ makeSuite("LendPool: Liquidation", (testEnv) => {
 
     await pool.connect(liquidator.signer).auction(bayc.address, "102", liquidatePrice, liquidator.address);
 
-    await increaseTime(nftCfgData.auctionDuration.mul(ONE_DAY).add(100).toNumber());
-
-    await pool.connect(liquidator.signer).liquidate(bayc.address, "102");
-
+    // check result
     const loanDataAfter = await dataProvider.getLoanDataByLoanId(loanDataBefore.loanId);
 
     const userReserveDataAfter = await getUserData(pool, dataProvider, usdc.address, borrower.address);
@@ -275,7 +288,7 @@ makeSuite("LendPool: Liquidation", (testEnv) => {
       new BigNumber(usdcReserveDataAfter.variableBorrowIndex.toString())
     );
 
-    expect(loanDataAfter.state).to.be.equal(ProtocolLoanState.Defaulted, "Invalid loan state after liquidation");
+    expect(loanDataAfter.state).to.be.equal(ProtocolLoanState.Auction, "Invalid loan state after liquidation");
 
     expect(userReserveDataAfter.currentVariableDebt.toString()).to.be.bignumber.almostEqual(
       userVariableDebtAmountBeforeTx.minus(expectedLiquidateAmount).toString(),
@@ -298,5 +311,56 @@ makeSuite("LendPool: Liquidation", (testEnv) => {
       new BigNumber(usdcReserveDataBefore.availableLiquidity.toString()).plus(expectedLiquidateAmount).toFixed(0),
       "Invalid principal available liquidity"
     );
+
+    const tokenOwner = await bayc.ownerOf("102");
+    expect(tokenOwner).to.be.equal(bBAYC.address, "Invalid token owner after auction");
+  });
+
+  it("USDC - Auctions the borrow at second time with higher price", async () => {
+    const { usdc, bayc, bBAYC, users, pool, dataProvider } = testEnv;
+    const liquidator3 = users[3];
+    const liquidator4 = users[4];
+
+    //mints USDC to the liquidator
+    await usdc.connect(liquidator4.signer).mint(await convertToCurrencyDecimals(usdc.address, "1000000"));
+    //approve protocol to access the liquidator wallet
+    await usdc.connect(liquidator4.signer).approve(pool.address, APPROVAL_AMOUNT_LENDING_POOL);
+
+    const liquidator3BalanceBefore = await usdc.balanceOf(liquidator3.address);
+
+    const auctionDataBefore = await pool.getNftAuctionData(bayc.address, "102");
+
+    const auctionPrice = new BigNumber(auctionDataBefore.bidPrice.toString()).multipliedBy(1.1).toFixed(0);
+
+    await pool.connect(liquidator4.signer).auction(bayc.address, "102", auctionPrice, liquidator4.address);
+
+    // check result
+    const liquidator3BalanceAfter = await usdc.balanceOf(liquidator3.address);
+    expect(liquidator3BalanceAfter).to.be.equal(
+      liquidator3BalanceBefore.add(auctionDataBefore.bidPrice),
+      "Invalid liquidator balance after redeem"
+    );
+  });
+
+  it("USDC - Liquidates the borrow", async () => {
+    const { usdc, bayc, users, pool, dataProvider } = testEnv;
+    const liquidator = users[4];
+    const borrower = users[1];
+
+    const nftCfgData = await dataProvider.getNftConfigurationData(bayc.address);
+
+    const loanDataBefore = await dataProvider.getLoanDataByCollateral(bayc.address, "102");
+
+    // end auction duration
+    await increaseTime(nftCfgData.auctionDuration.mul(ONE_DAY).add(100).toNumber());
+
+    await pool.connect(liquidator.signer).liquidate(bayc.address, "102");
+
+    const loanDataAfter = await dataProvider.getLoanDataByLoanId(loanDataBefore.loanId);
+
+    expect(loanDataAfter.state).to.be.equal(ProtocolLoanState.Defaulted, "Invalid loan state after liquidation");
+
+    const tokenOwner = await bayc.ownerOf("102");
+    expect(tokenOwner).to.be.equal(liquidator.address, "Invalid token owner after liquidation");
   });
 });
